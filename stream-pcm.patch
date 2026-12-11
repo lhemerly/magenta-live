@@ -1,0 +1,42 @@
+--- a/app/cli/main.cpp
++++ b/app/cli/main.cpp
+@@ -28,6 +28,7 @@
+ #include <cmath>
+ #include <cstddef>
+ #include <cstdio>
++#include <cstdlib>
+ #include <fstream>
+ #include <filesystem>
+ #include <iostream>
+@@ -577,8 +578,31 @@
+     const std::optional<std::filesystem::path> & text_out) {
+     const auto & out_dir = outputs.output_dir;
+     minitts::cli::PartialTextRenderer partial_renderer(stdout_is_terminal());
++    // The MRT3 launcher passes a separate descriptor for raw audio. CLI logs
++    // and the final WAV keep their existing output paths.
++    std::ofstream live_pcm;
++    if (const char * path = std::getenv("MRT3_STREAM_PCM_PATH")) {
++        live_pcm.open(path, std::ios::binary);
++        if (!live_pcm) {
++            throw std::runtime_error("unable to open MRT3 PCM output");
++        }
++    }
+     const minitts::app::StreamEventSink sink =
+         [&](const engine::runtime::StreamEvent & event) {
++            if (live_pcm.is_open() && event.audio_output.has_value()) {
++                const auto & audio = *event.audio_output;
++                if (audio.sample_rate != 48000 || audio.channels != 2) {
++                    throw std::runtime_error("MRT3 PCM stream requires 48 kHz stereo");
++                }
++                if (!audio.samples.empty()) {
++                    live_pcm.write(reinterpret_cast<const char *>(audio.samples.data()),
++                        static_cast<std::streamsize>(audio.samples.size() * sizeof(float)));
++                    live_pcm.flush();
++                    if (!live_pcm) {
++                        throw std::runtime_error("unable to write MRT3 PCM output");
++                    }
++                }
++            }
+             if (event.partial_text_snapshot.has_value()) {
+                 std::cout << partial_renderer.render_snapshot(event.partial_text_snapshot->text) << std::flush;
+             }

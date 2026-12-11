@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Local Vulkan runner for the Magenta RealTime 3 Base Q8 package."""
+
+import argparse
+import math
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parent
+ENGINE_REVISION = "98d4ba3c1e08cbd43deba919a99d740dacb4945d"
+ENGINE = (
+    ROOT / ".runtime" / f"audio.cpp-{ENGINE_REVISION}"
+    / "build/linux-vulkan-release/bin/audiocpp_cli"
+)
+MODEL = ROOT / "models/magenta-rt3-base-q8_0.gguf"
+MODEL_SIZE = 3_594_652_384
+ROLES = (
+    "masked", "bass", "drums", "other", "bass+drums", "bass+other",
+    "drums+other", "bass+drums+other",
+)
+
+
+def options(parser):
+    style = parser.add_mutually_exclusive_group()
+    style.add_argument("--prompt", help="Text describing the musical style")
+    style.add_argument("--style-audio", type=Path, help="WAV used as a style reference")
+    parser.add_argument("--role", choices=ROLES, default="masked")
+    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--temperature", type=float, default=1.0)
+    parser.add_argument("--top-k", type=int, default=30)
+    parser.add_argument("--threads", type=int, default=4)
+    parser.add_argument("--device", type=int, default=0, help="Vulkan device index")
+    parser.add_argument("--offline", action="store_true", help="Use the engine's offline route")
+    parser.add_argument(
+        "--stream-pcm", action="store_true",
+        help="Also write 48 kHz stereo f32le to stdout as frames become available",
+    )
+    parser.add_argument("--stream-only", action="store_true", help="Live PCM only, without recording")
+    parser.add_argument("--out", type=Path, help="New stereo WAV output")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="action", required=True)
+    commands.add_parser("devices", help="List devices detected by the Vulkan build")
+    generation = commands.add_parser("generate", help="Generate from masked input")
+    generation.add_argument("--seconds", type=float, default=10.0)
+    options(generation)
+    accompaniment = commands.add_parser("accompany", help="Accompany an input WAV")
+    accompaniment.add_argument("input", help="Input WAV, or - for 48 kHz stereo s16le on stdin")
+    options(accompaniment)
+    args = parser.parse_args()
+
+    if not os.access(ENGINE, os.X_OK):
+        parser.error("Vulkan engine missing. Run ./setup.sh engine.")
+    if args.action == "devices":
+        return subprocess.call([ENGINE, "--list-devices", "--backend", "vulkan"])
+    if not MODEL.is_file() or MODEL.stat().st_size != MODEL_SIZE:
+        parser.error("Q8 model missing or incomplete. Run ./setup.sh weights.")
+    if not 0 <= args.seed <= 0xFFFFFFFF:
+        parser.error("--seed must be between 0 and 4294967295")
+    if not math.isfinite(args.temperature) or args.temperature < 0:
+        parser.error("--temperature must be finite and nonnegative")
+    if not 0 <= args.top_k <= 1024 or args.threads < 1:
+        parser.error("--top-k must be between 0 and 1024, and --threads must be positive")
+    if args.device < 0:
+        parser.error("--device must be nonnegative")
+    if args.stream_pcm and (args.offline or os.isatty(1) or sys.byteorder != "little"):
+        parser.error("--stream-pcm requires streaming mode, redirected stdout and a little-endian host")
+    if args.stream_only:
+        if args.action != "accompany" or args.input != "-" or args.out is not None:
+            parser.error("--stream-only requires accompany - and no --out")
+        if args.offline or os.isatty(1) or sys.byteorder != "little":
+            parser.error("--stream-only requires redirected stdout and a little-endian host")
+    elif args.out is None:
+        parser.error("--out is required unless using --stream-only")
+    if args.out is not None and args.out.suffix.lower() != ".wav":
+        parser.error("--out must have a .wav extension")
+    if args.out is not None and (args.out.exists() or args.out.is_symlink()):
+        parser.error(f"output already exists: {args.out}")
+    if args.out is not None and not args.out.parent.is_dir():
+        parser.error(f"output directory does not exist: {args.out.parent}")
+
+    command = [
+        ENGINE, "--model", MODEL, "--family", "magenta_realtime_3",
+        "--task", "gen", "--backend", "vulkan", "--threads", str(args.threads),
+        "--device", str(args.device), "--out-format", "float32",
+        "--mode", "offline" if args.offline else "streaming",
+        "--request-option", f"target_role={args.role}",
+        "--request-option", f"seed={args.seed}",
+        "--request-option", f"temperature={args.temperature}",
+        "--request-option", f"top_k={args.top_k}",
+    ]
+    if not args.stream_only:
+        command.append("--log")
+    if args.action == "generate":
+        if not math.isfinite(args.seconds) or args.seconds < 0.04:
+            parser.error("--seconds must be finite and at least 0.04")
+        command += ["--request-option", f"duration_sec={args.seconds}"]
+    elif args.input == "-":
+        if args.offline or os.isatty(0):
+            parser.error("stdin requires streaming mode and a piped raw PCM input")
+        command += [
+            "--audio", "-", "--input-rate", "48000",
+            "--input-channels", "2", "--input-format", "s16le",
+        ]
+    else:
+        source = Path(args.input)
+        if not source.is_file():
+            parser.error(f"input audio does not exist: {args.input}")
+        command += ["--audio", source.resolve()]
+    if args.style_audio is not None:
+        if not args.style_audio.is_file():
+            parser.error(f"style audio does not exist: {args.style_audio}")
+        command += ["--voice-ref", args.style_audio.resolve()]
+    elif args.prompt is not None:
+        command += ["--text", args.prompt]
+
+    if args.stream_only:
+        # Exec the engine directly: the live controller can supervise one process.
+        env = os.environ.copy()
+        os.set_inheritable(1, True)
+        pcm_fd = os.dup(1)
+        os.set_inheritable(pcm_fd, True)
+        os.dup2(2, 1)
+        env["MRT3_STREAM_PCM_PATH"] = f"/proc/self/fd/{pcm_fd}"
+        env["MRT3_STREAM_PCM_ONLY"] = "1"
+        os.execve(ENGINE, command, env)
+
+    # Stage beside the destination so a failed run cannot publish a partial WAV.
+    try:
+        with tempfile.TemporaryDirectory(prefix=".mrt3-", dir=args.out.parent) as directory:
+            staged = Path(directory).resolve() / "result.wav"
+            env = os.environ.copy()
+            env.pop("MRT3_STREAM_PCM_PATH", None)
+            env.pop("MRT3_STREAM_PCM_ONLY", None)
+            if args.stream_pcm:
+                audio_fd = os.dup(1)
+                try:
+                    env["MRT3_STREAM_PCM_PATH"] = f"/proc/self/fd/{audio_fd}"
+                    status = subprocess.call(
+                        [*command, "--out", staged], env=env,
+                        pass_fds=(audio_fd,), stdout=sys.stderr,
+                    )
+                finally:
+                    os.close(audio_fd)
+            else:
+                status = subprocess.call([*command, "--out", staged], env=env)
+            if status:
+                return status if status > 0 else 128 - status
+            if not staged.is_file() or staged.stat().st_size <= 44:
+                parser.error("Vulkan engine returned without writing audio")
+            os.link(staged, args.out)
+    except OSError as exc:
+        parser.error(str(exc))
+    print(f"Wrote {args.out}", file=sys.stderr if args.stream_pcm else sys.stdout)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

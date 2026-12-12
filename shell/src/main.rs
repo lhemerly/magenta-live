@@ -299,7 +299,7 @@ impl Session {
             return Ok(());
         }
         if std::env::args().any(|v| v == "--check") {
-            println!("Verified Base Q8_0 Vulkan · {msg} · input closed");
+            println!("Verified Base {variant} Vulkan · {msg} · input closed");
             return Ok(());
         }
         struct Resolution(bool);

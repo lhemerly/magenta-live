@@ -42,8 +42,11 @@ def cat(mode, ident, fmt, tag):
                         "node.dont-reconnect": True, "node.dont-fallback": True,
                         "node.dont-move": True, "node.autoconnect": True,
                         "stream.capture.sink": False, "target.object": ident})
+    # Older PipeWire reads and writes raw PCM implicitly when the filename is "-".
+    helptext = subprocess.run(["pw-cat", "--help"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=3).stdout
+    raw = ["--raw"] if b"--raw" in helptext else []
     return ["pw-cat", mode, "--target", ident, "--rate", "48000", "--channels", "2",
-            "--format", fmt, "--raw", "--latency", "10ms", "--properties", props, "-"]
+            "--format", fmt, *raw, "--latency", "10ms", "--properties", props, "-"]
 
 
 def _route(tag, inputid, outputid):

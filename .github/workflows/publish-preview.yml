@@ -1,0 +1,57 @@
+name: Publish verified preview
+on:
+  push:
+    branches: [release-desktop-0.3.0-preview.1]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'lhemerly/magenta-live'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      SOURCE: 9ae949c45162f6d8f79c3b5b68ed647ab4857dbc
+      RUN_ID: '48980458942'
+      TAG: v0.3.0-preview.1
+    steps:
+      - name: Verify source, branch, build and smoke gates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" | jq -e --arg s "$SOURCE" '.head_sha==$s and .path==".github/workflows/installers.yml" and .conclusion=="success" and .head_branch=="desktop-preview"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs" | jq -e '[.jobs[] | select(.conclusion=="success") | .name] | sort == ["floating-weights","package (ubuntu-24.04)","package (windows-2022)"]'
+          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$SOURCE"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48980579752" | jq -e '.conclusion=="success" and .head_sha=="99ab4fdacae858cd0b286fa8e76f1e1410d6f935"'
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" -n installer-Windows -D dist
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" -n installer-Linux -D dist
+          cd dist
+          echo '6590852581159b638979a280540c38a8f7b92dbce1e6f614a51f55cc10d8bfc6  Magenta-Live-Linux-x86_64.run' | sha256sum -c -
+          file Magenta-Live-*
+          test "$(find . -type f | wc -l)" = 2
+          sha256sum Magenta-Live-Windows-x64-Setup.exe Magenta-Live-Linux-x86_64.run | tee SHA256SUMS
+      - name: Create unsigned preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes <<'NOTES'
+          Magenta Live opens in a dedicated desktop window. Choose instruments, style, input, return and Vulkan GPU. The model and audio stay local. Start checks inference before capture and begins with the accompaniment muted. Escape mutes. Stop unloads.
+
+          **Unsigned preview.** Use [setup and GPU guidance](https://github.com/lhemerly/magenta-live/blob/v0.3.0-preview.1/README.md). Verify the installer against SHA256SUMS. Allow **8 GB dedicated VRAM minimum** and a modern Vulkan driver. Actual speed is adapter and driver dependent.
+
+          * Windows 11 x64 — run Setup, then Get model in the Start menu. Requires WebView2 and Visual C++ x64 runtime. Native CI verified install, window, IPC, selector and uninstall. Physical Windows GPU and audio are untested.
+          * Linux x86-64 — recent CachyOS, GTK3, WebKitGTK 4.1 and PipeWire. Run `bash Magenta-Live-Linux-x86_64.run` and follow the printed instructions. CI verified the installed window, model selector, mute and uninstall. A separate [virtual PipeWire routing test](https://github.com/lhemerly/magenta-live/actions/runs/48980579752) used a synthetic signal and an injected test DSP to check Stop, restart and close. The RX 6600 XT engine tests were separate from installer validation. The final installer has not been tested end-to-end with a physical GPU or audio interface.
+          * Download Q8_0 separately (3.59 GB) for Q8 or on-load Q4_K, Q5_0 and Q6_K transformer conversion. These four settings generated audio on a Linux RX 6600 XT. Higher-precision Base F16 (5.72 GB, F16 + F32) passed CPU loading and generation only. Live F16 may require additional VRAM. This conversion differs from the original Google checkpoint.
+
+          Model credit goes to [Google Magenta RealTime 3](https://huggingface.co/google/magenta-realtime-3) (CC BY 4.0), converted to GGUF by audio-cpp. Weights are excluded from both installers.
+          NOTES
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE" --prerelease --title "Magenta Live 0.3 · desktop preview 1" --notes-file notes dist/Magenta-Live-Windows-x64-Setup.exe dist/Magenta-Live-Linux-x86_64.run dist/SHA256SUMS
+      - name: Verify anonymous release downloads
+        run: |
+          mkdir public && cd public
+          for asset in SHA256SUMS Magenta-Live-Linux-x86_64.run Magenta-Live-Windows-x64-Setup.exe; do
+            curl --retry 6 --retry-all-errors --fail --silent --show-error --location "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$asset" -o "$asset"
+          done
+          cmp SHA256SUMS ../dist/SHA256SUMS
+          sha256sum -c SHA256SUMS

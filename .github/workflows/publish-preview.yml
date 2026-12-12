@@ -1,0 +1,58 @@
+name: Publish verified preview
+on:
+  push:
+    branches: [release-desktop-0.3.1-preview.1]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'lhemerly/magenta-live'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      SOURCE: 11cb3b764f9ecd7e68d3b6aef1e31b020b79b034
+      RUN_ID: '48981976815'
+      TAG: v0.3.1-preview.1
+    steps:
+      - name: Verify source, branch, build and smoke gates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" | jq -e --arg s "$SOURCE" '.head_sha==$s and .path==".github/workflows/installers.yml" and .conclusion=="success" and .head_branch=="desktop-original"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs" | jq -e '[.jobs[] | select(.conclusion=="success") | .name] | sort == ["original-weights","package (ubuntu-24.04)","package (windows-2022)"]'
+          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$SOURCE"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48982116386" | jq -e '.conclusion=="success" and .head_sha=="7ec009d072b32b5fa7b4314a3df28d0517e66298"'
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" -n installer-Windows -D dist
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" -n installer-Linux -D dist
+          cd dist
+          echo '88ce9a5fbfa281aa5658399146464c6b8aa6abf73e781c0512daa23b17e9eee9  Magenta-Live-Linux-x86_64.run' | sha256sum -c -
+          file Magenta-Live-*
+          test "$(find . -type f | wc -l)" = 2
+          sha256sum Magenta-Live-Windows-x64-Setup.exe Magenta-Live-Linux-x86_64.run | tee SHA256SUMS
+      - name: Create unsigned preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes <<'NOTES'
+          **New optional Original precision mode** imports [Google Magenta RealTime 3 Base](https://huggingface.co/google/magenta-realtime-3/blob/d432ee581d834114ee99e1b11cca1b1d91f5b61b/checkpoints/mrt3_base.safetensors) in its original FP32 weight precision. Q8 remains the default. No model is bundled. Your audio stays local.
+
+          - **Windows 11 x64** — install Setup, then open Get model and choose O for Original. Requires 64-bit Python 3.10+ for this option, WebView2, the Visual C++ x64 runtime and a Vulkan driver.
+          - **Linux x86-64** — use `bash Magenta-Live-Linux-x86_64.run` on recent CachyOS with PipeWire and WebKitGTK 4.1. Run `./get-model original` in the installed directory.
+          - **Storage** — allow 24 GB free. The importer verifies Google's 9.47 GB checkpoint and reuses the shared 3.59 GB Q8 package for metadata and already-FP32 MusicCoCa weights. Every generator and codec weight comes from Google. It compares all tensor bytes with the sources and verifies the resulting 10.39 GB GGUF before activation.
+          - **Hardware** — 8 GB dedicated VRAM minimum for the app. Original is unavailable on 8 GB cards. It needs a larger GPU, working space beyond the model and a successful 40 ms inference check. Original precision describes weight storage. Attention still uses mixed arithmetic.
+
+          **Unsigned preview.** Read [setup, attribution and tested limits](https://github.com/lhemerly/magenta-live/blob/v0.3.1-preview.1/README.md). Compare your download with SHA256SUMS. Both [installer checks](https://github.com/lhemerly/magenta-live/actions/runs/48981976815) include window and selector tests. The [virtual Linux audio check](https://github.com/lhemerly/magenta-live/actions/runs/48982116386) used a test processor. FP32 generation was tested on CPU. Live FP32 GPU performance and physical Windows audio and GPU remain unverified. No CPU fallback in live mode.
+
+          Model credit goes to Google Magenta under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Runtime and conversion layout adapted from audio.cpp. [Input and output hashes](https://github.com/lhemerly/magenta-live/blob/v0.3.1-preview.1/models.json).
+          NOTES
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE" --prerelease --title "Magenta Live 0.3.1 · Original precision preview" --notes-file notes dist/Magenta-Live-Windows-x64-Setup.exe dist/Magenta-Live-Linux-x86_64.run dist/SHA256SUMS
+      - name: Verify anonymous release downloads
+        run: |
+          mkdir public && cd public
+          for asset in SHA256SUMS Magenta-Live-Linux-x86_64.run Magenta-Live-Windows-x64-Setup.exe; do
+            curl --retry 6 --retry-all-errors --fail --silent --show-error --location "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$asset" -o "$asset"
+          done
+          cmp SHA256SUMS ../dist/SHA256SUMS
+          sha256sum -c SHA256SUMS

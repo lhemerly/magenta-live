@@ -1,6 +1,6 @@
 """CPU-only loader test in CI. No GPU performance claims."""
 import collections,hashlib,json,math,os,struct,subprocess,resource
-spec=json.load(open('models.json'))['f16']
+spec=json.load(open('models.json'))['original']
 path='models/'+spec['name']
 types=collections.Counter()
 with open(path,'rb') as f:
@@ -10,7 +10,10 @@ with open(path,'rb') as f:
   if t==8:string()
   elif t==9:
    k=read('I')
-   for _ in range(read('Q')):skip(k)
+   n=read('Q')
+   if k==0:f.seek(n,1)
+   else:
+    for _ in range(n):skip(k)
   else:read('BbHhIif?xxQqd'[t])
  assert f.read(4)==b'GGUF' and read('I')==3
  count=read('Q')
@@ -20,7 +23,7 @@ with open(path,'rb') as f:
   for _ in range(read('I')):read('Q')
   types[read('I')]+=1;read('Q')
  print('GGUF type counts',types,flush=True)
- assert types[1] and not set(types)-{0,1,24,25,26,27,28,30}
+ assert types=={0:1064}
 r,w=os.pipe()
 cmd=['runtime/audiocpp_cli','--model',path,'--family','magenta_realtime_3','--task','gen','--mode','streaming','--backend','cpu','--threads','3','--audio','-','--input-rate','48000','--input-channels','2','--input-format','s16le','--out-format','float32','--request-option','target_role=bass','--request-option','seed=0']
 env=dict(os.environ,MRT3_STREAM_PCM_ONLY='1',MRT3_STREAM_PCM_PATH='/proc/self/fd/'+str(w))
@@ -35,4 +38,4 @@ with subprocess.Popen(cmd,stdin=subprocess.PIPE,pass_fds=(w,),env=env) as p:
   p.stdin.close()
   assert p.wait(timeout=60)==0
 assert len(pcm)==61440 and any(pcm) and all(map(math.isfinite,memoryview(pcm).cast('f')))
-print('Verified F16 CPU render',len(pcm),hashlib.sha256(pcm).hexdigest(),'max RSS KiB',resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss)
+print('Verified FP32 CPU render',len(pcm),hashlib.sha256(pcm).hexdigest(),'max RSS KiB',resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss)

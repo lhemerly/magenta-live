@@ -1,5 +1,24 @@
 {
- "revision":"fb49737d6362de908cd4528406252ca534791cd1",
- "q8":{"name":"magenta-rt3-base-q8_0.gguf","size":3594652384,"sha256":"a2446c79d8dac9d6558a8decefbc7f442008caf31c05ee1a744de0980ae5a429"},
- "f16":{"name":"magenta-rt3-base-f16.gguf","size":5721034144,"sha256":"1d0992e355bba5616544778e3eb311ee5aee06de7956ed64f3bc4da6031afedf"}
+  "revision": "fb49737d6362de908cd4528406252ca534791cd1",
+  "q8": {
+    "name": "magenta-rt3-base-q8_0.gguf",
+    "size": 3594652384,
+    "sha256": "a2446c79d8dac9d6558a8decefbc7f442008caf31c05ee1a744de0980ae5a429"
+  },
+  "f16": {
+    "name": "magenta-rt3-base-f16.gguf",
+    "size": 5721034144,
+    "sha256": "1d0992e355bba5616544778e3eb311ee5aee06de7956ed64f3bc4da6031afedf"
+  },
+  "google": {
+    "revision": "d432ee581d834114ee99e1b11cca1b1d91f5b61b",
+    "name": "mrt3_base.safetensors",
+    "size": 9473004112,
+    "sha256": "7cf961f6b16a21e51ed10832051a9a7f7147e0d869d54d16d040edb411ab1b96"
+  },
+  "original": {
+    "name": "magenta-rt3-base-original.gguf",
+    "size": 0,
+    "sha256": ""
+  }
 }

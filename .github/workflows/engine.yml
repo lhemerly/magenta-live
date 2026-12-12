@@ -1,0 +1,60 @@
+name: Pinned Vulkan engines
+on:
+  push:
+    branches: [desktop-preview]
+    paths: ['packaging/engine.py','packaging/winfix.py','packaging/budget.c','*.patch','.github/workflows/engine.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  engine:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python packaging/engine.py
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $version = '1.4.363.1'
+          curl.exe -fLsS --retry 3 "https://sdk.lunarg.com/sdk/download/$version/windows/vulkan-sdk.exe" -o sdk.exe
+          if ($LASTEXITCODE -or (Get-AuthenticodeSignature sdk.exe).Status -ne 'Valid') { throw "Vulkan SDK download failed" }
+          $proc=Start-Process -Wait -PassThru .\sdk.exe -ArgumentList '--root C:\VulkanSDK\current --accept-licenses --default-answer --confirm-command install'
+          if ($proc.ExitCode) { throw "Vulkan SDK install failed" }
+          "VULKAN_SDK=C:\VulkanSDK\current" >> $env:GITHUB_ENV
+          "C:\VulkanSDK\current\Bin" >> $env:GITHUB_PATH
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y glslc libvulkan-dev spirv-headers
+      - name: Build generic CPU host with Vulkan
+        run: >
+          cmake -S engine -B build -DCMAKE_BUILD_TYPE=Release
+          -DAUDIOCPP_MODEL_SET=custom -DAUDIOCPP_MODELS=magenta_realtime_3
+          -DAUDIOCPP_DEPLOYMENT_BUILD=ON -DENGINE_ENABLE_VULKAN=ON
+          -DENGINE_ENABLE_CUDA=OFF -DENGINE_ENABLE_HIP=OFF -DENGINE_ENABLE_METAL=OFF
+          -DENGINE_ENABLE_NATIVE_CPU=OFF -DENGINE_ENABLE_LLAMAFILE=OFF
+          -DENGINE_ENABLE_OPENMP=OFF -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF
+          -DAUDIOCPP_BUILD_NATIVE_MODEL_MANAGER=OFF -DAUDIOCPP_BUILD_SERVER_FRONTENDS=OFF
+          -DAUDIOCPP_BUILD_C_API=OFF -DENGINE_BUILD_TESTS=OFF -DBUILD_SHARED_LIBS=OFF
+      - run: cmake --build build --config Release --target audiocpp_cli --parallel 4
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Copy-Item (Get-ChildItem build -Filter audiocpp_cli.exe -Recurse | Select-Object -First 1).FullName runtime/
+          clang -O2 -I"$env:VULKAN_SDK\Include" packaging/budget.c "$env:VULKAN_SDK\Lib\vulkan-1.lib" -o runtime/budget.exe
+      - if: runner.os == 'Linux'
+        run: |
+          cp build/bin/audiocpp_cli runtime/
+          strip runtime/audiocpp_cli
+          cc -O2 packaging/budget.c -lvulkan -o runtime/budget
+          ldd runtime/audiocpp_cli
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-${{ runner.os }}
+          path: runtime
+          retention-days: 3

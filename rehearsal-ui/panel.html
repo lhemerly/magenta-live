@@ -1,0 +1,214 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Magenta Live</title><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"><style>*{box-sizing:border-box}[hidden]{display:none!important}:root{color-scheme:dark;--page:#101214;--panel:#181a1e;--rule:#30323b;--text:#f2f0f5;--sub:#aeb0bc;--violet:#c4a9ff;--lime:#daf49b}body{margin:0;background:radial-gradient(ellipse at 86% -30%,#2e2340 0,transparent 60%),var(--page);color:var(--text);font:15px/1.5 system-ui,sans-serif}a{color:inherit}button,input{font:inherit}.shell{max-width:1110px;margin:auto;padding:0 34px}header,footer{display:flex;justify-content:space-between;align-items:center;padding:19px 0;gap:12px}header{border-bottom:1px solid var(--rule)}.brand,.chip,.eyebrow,.tag,footer{font-size:11px;font-weight:750;letter-spacing:.12em}.brand{text-decoration:none;display:flex;align-items:center;gap:7px}.brand i{font-style:normal;color:var(--violet);font-size:21px;line-height:1}.brand span,.eyebrow span,.tag span,footer{color:var(--sub)}.chip{color:var(--lime);border:1px solid #414933;padding:6px 10px;border-radius:50px;white-space:nowrap}.chip i{display:inline-block;background:var(--lime);border-radius:50%;width:6px;height:6px;margin-right:5px}.intro{padding:30px 0 24px}.eyebrow,.tag{color:var(--violet);margin:0 0 8px}h1{font-size:clamp(44px,8vw,84px);letter-spacing:-.075em;line-height:.94;margin:0;font-weight:680}h1 em{color:var(--violet);font-style:normal}.intro>p:last-child{color:var(--sub);margin:15px 0 0}.desk{display:grid;grid-template-columns:.85fr 1.15fr;gap:14px}section,details{border:1px solid var(--rule);background:var(--panel);border-radius:13px;padding:17px 19px}h2{margin:0 0 12px;font-size:22px;line-height:1.2;letter-spacing:-.034em}.hint{color:var(--sub);font-size:13px;margin:8px 0 0}.switch,.parts{display:flex;gap:6px;flex-wrap:wrap;padding:0;border:0;margin:0}.switch{width:max-content;max-width:100%;padding:4px;border:1px solid var(--rule);border-radius:9px;background:#0f1014}.switch label,.parts label{position:relative}.switch span,.parts span{display:block;cursor:pointer;font-size:13px;font-weight:600;padding:6px 10px;border:1px solid transparent;border-radius:6px}.parts span{border-color:var(--rule)}.switch input,.parts input,.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.switch input:checked+span,.parts input:checked+span{background:#342744;border-color:#695084;color:#eadfff}input:focus-visible+span,:is(button,a,input,summary):focus-visible{outline:2px solid var(--lime);outline-offset:3px}.field,.parameters label{display:block;color:var(--sub);font-size:13px;margin:12px 0 5px}input:not([type=checkbox],[type=radio]){width:100%;padding:7px 9px;background:#121318;color:var(--text);border:1px solid var(--rule);border-radius:6px}#file{margin-top:8px}audio{width:100%;height:40px;margin-top:12px}details{margin:12px 0;padding:7px 19px}summary{cursor:pointer;color:var(--sub);font-size:13px}.parameters{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;padding-bottom:7px}.parameters input{margin-top:5px}.return{display:grid;grid-template-columns:1fr auto;align-items:center;gap:7px 15px}.return h2{margin-bottom:3px}.return .hint{margin-top:4px}button{border-radius:7px;cursor:pointer;padding:8px 11px;border:1px solid var(--rule);background:#21232a;color:var(--text);font-weight:650}button:disabled{opacity:.65;cursor:wait}#render{background:var(--lime);color:#171e0b;border-color:transparent;padding:10px 14px}#render span{margin-left:8px}#output{grid-column:1/-1;display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:9px}#output audio{margin:0}#save{font-size:13px;color:var(--lime);padding:5px}#status[data-error]{color:#ffb4ae}footer{font-size:9px}@media(max-width:650px){.shell{padding:0 15px}.desk,.return{grid-template-columns:1fr}.parameters{grid-template-columns:repeat(2,1fr)}#output{grid-template-columns:1fr auto}#output audio{grid-column:1/-1}.intro{padding-top:24px}footer{align-items:start}}select{color:var(--text);background:#121318;border:1px solid var(--rule);border-radius:6px;padding:8px;width:100%;font:inherit}#refresh{margin-top:10px;font-size:12px;padding:5px 8px}.actions{display:flex;flex-wrap:wrap;gap:6px}#mute[aria-pressed=false]{background:#50313b;color:#ffdde6}button:disabled{cursor:not-allowed}.level{grid-column:1/-1;display:flex;align-items:center;gap:10px;color:var(--sub);font-size:13px}.level input[type=range]{width:min(180px,40vw);accent-color:var(--violet);padding:0}select:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+
+body { min-height: 100vh; background-repeat: no-repeat; }
+:root{--violet:#ff88c9;--lime:#c5ffbd;--panel:#19161e;--page:#100e13;--rule:#38313f;--sub:#bdb6c5}
+body{background:var(--page);color:#faf6fc}
+.scope{display:grid;grid-template-columns:minmax(150px,1fr) 3fr minmax(120px,1fr);align-items:center;gap:18px;margin:16px 0;background:#17131b;border:1px solid var(--rule);padding:16px 22px;border-radius:14px}
+canvas{display:block;width:100%;height:128px}
+.scope small,.scope strong,.scope span{display:block}
+.scope small,.mono{font:600 11px/1.6 ui-monospace,monospace;letter-spacing:.09em;text-transform:uppercase;color:var(--sub)}
+.scope strong{font-size:24px;text-transform:capitalize;letter-spacing:-.04em}
+#bpm{font-size:52px;line-height:1.1;font-variant-numeric:tabular-nums}
+#wet,#quality{color:var(--violet);font-size:13px}
+meter{width:100%;accent-color:var(--lime);height:13px}
+.scope>div:last-child{text-align:right}
+.parts input:checked+span{background:#48243c;border-color:#9d4b78;color:#ffe6f5}
+.parts input:checked+span:before{content:'✓ ';color:var(--violet)}
+.desk>section,.return>*{min-width:0}
+button:enabled:hover{filter:brightness(1.18)}
+#stop:enabled{border-color:var(--violet);color:#ffbddc}
+@media(max-width:680px){
+.scope{grid-template-columns:1fr 1fr;padding:14px;gap:8px}
+canvas{grid-column:1/-1;grid-row:1;height:86px}
+.scope strong{font-size:19px}
+#bpm{font-size:40px}
+header{flex-wrap:wrap}
+}
+</style><body>
+<div class="shell"><header><a  class="brand"><i aria-hidden="true">✳</i> MAGENTA <span> / LIVE</span></a><span class="chip"><i></i> LOCAL · MRT3 / VULKAN</span></header>
+<main><div class="scope"><div><small>Input · <b id="db">−∞ dBFS</b></small><meter min="-60" max="0" value="-60" aria-label="Input level"></meter><strong id="transport">Idle</strong><span id="wet">Return off</span></div><canvas width="1200" height="300" aria-hidden="true"></canvas><div><small>Est. BPM</small><strong id="bpm">—</strong><span id="quality">No signal</span></div></div><form id="session"><div class="desk">
+<section aria-labelledby="input-heading"><div class="tag">01 <span> / </span> AUDIO ROUTING</div><h2 id="input-heading">Connect your gear</h2>
+<label for="input" class="field">Instrument or mix input</label><select name="input" id="input" required><option value="">Select input…</option></select><label for="device-output" class="field">Accompaniment output</label><select name="output" id="device-output" required><option value="">Select output…</option></select><button type="button" id="refresh">Refresh devices</button><p class="hint">Keep the accompaniment out of the input mix. Your dry signal stays on your mixer.</p>
+</section>
+<section aria-labelledby="arrangement-heading"><div class="tag">02 <span> / </span> ARRANGEMENT</div><h2 id="arrangement-heading">Choose your parts</h2>
+<fieldset class="parts"><legend class="sr">Instrument parts</legend><label><input type="checkbox" name="bass" checked><span>Bass</span></label><label><input type="checkbox" name="drums" checked><span>Drums</span></label><label><input type="checkbox" name="other"><span>Other</span></label><label><input type="checkbox" name="named" value="piano"><span>Piano</span></label><label><input type="checkbox" name="named" value="organ"><span>Organ</span></label><label><input type="checkbox" name="named" value="guitar"><span>Guitar</span></label><label><input type="checkbox" name="named" value="pads"><span>Pads</span></label><label><input type="checkbox" name="named" value="strings"><span>Strings</span></label></fieldset>
+<label for="style" class="field">Style prompt</label><input id="style" name="style" maxlength="200" value="Warm analog soul" placeholder="Describe the sound you want">
+<p class="hint">Instrument choices guide one stereo mix.</p></section></div>
+<div style="padding:12px 0"><label class="field">Model and precision<select name="variant" id="variant">
+<option value="q8">Base Q8_0 · standard</option>
+<option value="q6_k">Q6_K transformer · from Q8_0</option>
+<option value="q5_0">Q5_0 transformer · from Q8_0</option>
+<option value="q4_k">Q4_K transformer · from Q8_0</option>
+<option value="f16">Base F16 · full floating-point weights</option></select></label>
+<p class="hint" id="modelInfo"></p><label class="field">Vulkan GPU<select id="gpu" required name="device"></select></label><p id="budget" class="hint"></p></div><details><summary>Model parameters</summary><div class="parameters">
+<label>Seed<input type="number" name="seed" min="0" max="4294967295" step="1" value="0" required></label>
+<label>Temperature<input type="number" name="temperature" min="0" max="2" step="any" value="1" required></label>
+<label>Top-k<input type="number" name="top_k" min="0" max="1024" step="1" value="30" required></label>
+<label>Threads<input type="number" name="threads" min="1" max="32" step="1" value="4" required></label>
+
+</div></details>
+<section class="return" aria-labelledby="return-heading"><div><div class="tag">03 <span> / </span> WET OUTPUT · ESC TO MUTE</div><h2 id="return-heading">Accompaniment</h2><p class="hint" id="status" role="status" aria-live="polite">Select your devices to start.</p></div><div class="actions"><button type="submit" id="render">Start stream <span aria-hidden="true">↗</span></button><button type="button" id="stop" disabled>Stop &amp; unload</button><button type="button" id="mute" disabled aria-pressed="true">Unmute return</button></div><label class="level">Return level <input type="range" id="level" min="0" max="1" step=".01" value=".35" disabled><output id="level-number">35%</output></label></section>
+</form></main><footer><span>PRIVATE BY DESIGN · AUDIO STAYS ON THIS COMPUTER</span><span>LIVE ACCOMPANIMENT / WET RETURN ONLY</span></footer></div><script>const scope = document.querySelector('canvas'), ctx = scope.getContext('2d');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+let phase = 0;
+function draw(power) {
+  const w = scope.width, h = scope.height;
+  ctx.clearRect(0,0,w,h);
+  if (!reduced.matches) phase += power*.22;
+  else power = 0;
+  for (let i=0;i<38;i++) {
+    const z=i/37;
+    ctx.beginPath();
+    ctx.strokeStyle='hsl('+(278+62*z)+' 99% '+(74-12*z)+'%)';
+    ctx.lineWidth=1.6;
+    for(let x=0;x<=w;x+=2) {
+      const u=x/w, t=u*7.5+z*2.7+phase;
+      const wave=Math.sin(t)*.65 + Math.cos(t*2.2-z*4)*.35;
+      const y=h*(.5+Math.sin(Math.PI*u)*(.24+.21*power)*wave+(z-.5)*.09);
+      ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+  }
+}
+draw(0);
+</script><script>'use strict';
+const q = s => document.querySelector(s), form = q('#session'), input = q('#input'), output = q('#device-output');
+const start = q('#render'), stop = q('#stop'), mute = q('#mute'), level = q('#level'), status = q('#status');
+let key = '', epoch = 0, lease;
+
+function release(){key=''}
+let serial=0;
+const pending=new Map();
+function complete(id,data,error){
+ const callback=pending.get(id);pending.delete(id);
+ if(callback)callback(data,error)
+}
+function api(path){
+ return new Promise((resolve,reject)=>{
+  const id=++serial;
+  pending.set(id,(data,error)=>error?reject(Error(error)):resolve({json:async()=>data}));
+  (window.ipc||window.webkit.messageHandlers.desktop).postMessage(JSON.stringify([id,path]))
+ })
+}
+let state = null, busy = false, refreshBusy = false, polling = false, timer, notice = '', changingLevel = false;
+const active = () => ['starting','running','stopping'].includes(state?.state);
+function paint() {
+  const foreign = false;
+  q('#transport').textContent = foreign ? 'Another tab' : active() ? state.state : state?.state || 'Offline';
+  q('#wet').textContent = active() ? state.muted ? 'Return muted' : 'Return on' : 'Return off';
+  q('#bpm').textContent = active() && state.bpm || '—';
+  q('#quality').textContent = active() ? state.quality : 'No signal';
+  q('#db').textContent = active() && state.db > -85 ? state.db+' dBFS' : '−∞ dBFS';
+  q('meter').value = active() ? state.db : -90;
+  draw(active() ? Math.max(0, (state.db+60)/60) : 0);
+  q('.parts').disabled = q('#style').disabled = active();
+  const running = state?.state === 'running', muted = state?.muted !== false;
+  start.disabled = !installed[variant.value==='f16'?'f16':'q8'] || !gpu.value || gpu.selectedOptions[0]?.disabled || busy || !!key || !state || active() || !input.value || !output.value;
+  variant.disabled = gpu.disabled = input.disabled = output.disabled = busy || active();
+  q('#refresh').disabled = busy || refreshBusy || active();
+  stop.disabled = busy || !key; mute.disabled = level.disabled = busy || foreign || !running;
+  mute.textContent = muted ? 'Unmute return' : 'Mute return';
+  mute.setAttribute('aria-pressed', String(muted));
+  if (!changingLevel && typeof state?.level === 'number') level.value = state.level;
+  q('#level-number').value = Math.round(Number(level.value)*100)+'%';
+  const text = foreign ? "Use the tab that started this session." : notice || state?.message || ({idle:'Ready to connect. Start the stream, then unmute the accompaniment when ready.',starting:'Starting Magenta on Vulkan…',running:muted?'Streaming · return muted.':'Streaming · return audible.',error:'Stream stopped with an error.'}[state?.state] || 'Connecting to Magenta…');
+  if (status.textContent !== text) status.textContent = text;
+  status.toggleAttribute('data-error', Boolean(notice) || state?.state === 'error');
+}
+async function poll() {
+  if (polling || busy) return;
+  const version = epoch; polling = true;
+  try {
+    const next = await (await api('/api/live/status')).json();
+    if (!busy && version === epoch) {
+      if (!state && notice === 'Cannot reach the local audio service.') notice = '';
+      state = next;
+      if (['idle','error'].includes(state.state)) release();
+    }
+  } catch { if(!busy && version === epoch) { state = null; notice = 'Cannot reach the local audio service.'; } }
+  finally { polling = false; paint(); }
+}
+const gpu=q('#gpu'),variant=q('#variant');let installed={},platform='';
+function budget(){
+ const d=gpu.selectedOptions[0]?.card;
+ const gib=n=>(n/1073741824).toFixed(1)+' GiB';
+ const full=variant.value==='f16',base=full?'f16':'q8',bytes=full?5721034144:3594652384;
+ const note=full?'5.72 GB F16 checkpoint · experimental on 8 GB.':variant.value==='q8'?'3.59 GB Q8_0 checkpoint · recommended starting point.':'3.59 GB Q8_0 checkpoint · converts transformer weights at each start. Allow up to four minutes. Sound can change.';
+ const setup=platform==='linux'?'Run ./get-model '+base+' in the app folder.':'Run Get model from the Start menu and choose '+(full?'F':'Q')+'.';
+ q('#modelInfo').textContent=note+' '+(installed[base]?'Installed · verified on Start.':setup+' Refresh when done.');
+ q('#budget').textContent=d? (d.total?gib(d.total)+' local heap · ':'')+(d.free>=0?gib(d.free)+' available at refresh. ':'Budget unavailable. ')+(d.total&&d.total<8300000000?'Below minimum. ':d.free>=0&&d.free<bytes?'Free GPU memory before starting. ':'')+'8 GB dedicated VRAM minimum. Input opens only after the 40 ms performance check.':'No compatible Vulkan GPU. Check your graphics driver.';
+}
+variant.onchange=gpu.onchange=budget;
+async function refresh() {
+  refreshBusy = true; paint();
+  try {
+    const devices = await (await api('/api/devices')).json();
+    installed=devices.models;platform=devices.platform;const old=gpu.value;
+    gpu.replaceChildren();
+    for(const d of devices.cards){
+     const o=new Option('GPU '+d.id+' · '+d.label,d.id);o.card=d;
+     o.disabled=(d.total>0&&d.total<8300000000)||(d.free>=0&&d.free<3594652384)||/llvmpipe|swiftshader/i.test(d.label);gpu.add(o)
+    }
+    const best=Array.from(gpu.options).filter(o=>!o.disabled).sort((a,b)=>b.card.free-a.card.free);
+    gpu.value=(best.find(o=>o.value===old)||best[0]||gpu.options[0])?.value||'';
+    budget();
+    for (const [select, items, caption] of [[input, devices.inputs, 'input'], [output, devices.outputs, 'output']]) {
+      const value = select.value;
+      select.replaceChildren(new Option(items.length ? 'Select ' + caption + '…' : 'No ' + caption + ' found', ''));
+      for (const item of items) select.append(new Option(item.label, item.id));
+      if ([...select.options].some(o => o.value === value)) select.value = value;
+    }
+    notice = devices.inputs.length && devices.outputs.length ? '' : 'Connect your audio interface, then refresh devices.';
+  } catch(error) { notice = error.message; }
+  finally { refreshBusy = false; paint(); }
+}
+async function act(path) {
+  if (busy) return;
+  const starting = path.startsWith('/api/live/start?');
+  const version = ++epoch;
+  if (starting) {
+    key='desktop';
+    
+  }
+  busy = true; notice = ''; paint();
+  try {
+    const next = await (await api(path, true)).json();
+    if (epoch !== version) return;
+    state = next;
+    
+    if (path === '/api/live/stop') release();
+  }
+  catch(error) {
+    notice = error.message;
+    if (starting || error.code === 409 && error.message.includes("does not own")) release();
+  }
+  finally { busy = false; paint(); }
+}
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  if (busy || key || active()) return;
+  const data = new FormData(form), parts = ['bass','drums','other'];
+  if (!parts.some(k => data.has(k)) && !data.getAll('named').length) {
+    notice = 'Select at least one accompaniment part.'; paint(); return;
+  }
+  const query = new URLSearchParams();
+  for (const k of ['input','output','style','variant','seed','temperature','top_k','threads','device']) query.set(k, data.get(k));
+  for (const k of parts) query.set(k, data.has(k) ? '1' : '0');
+  query.set('named', data.getAll('named').join(','));
+  act('/api/live/start?' + query);
+});
+form.addEventListener('invalid', e => { const details = e.target.closest('details'); if (details) details.open = true; }, true);
+form.addEventListener('change', paint);
+q('#refresh').addEventListener('click', refresh);
+stop.addEventListener('click', () => act('/api/live/stop'));
+mute.addEventListener('click', () => act('/api/live/mute?muted=' + (state?.muted ? 0 : 1)));
+level.addEventListener('input', () => {
+  changingLevel = true; q('#level-number').value = Math.round(Number(level.value)*100)+'%';
+  clearTimeout(timer);
+  timer = setTimeout(async () => { if (active()) await act('/api/live/level?level=' + level.value); changingLevel = false; paint(); }, 200);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && state?.state === 'running' && state?.muted === false) act('/api/live/mute?muted=1');
+});
+paint(); refresh(); poll(); setInterval(poll, 200);
+</script></body></html>

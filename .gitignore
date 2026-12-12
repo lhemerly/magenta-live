@@ -2,7 +2,12 @@
 /models/
 /smoke-output/
 __pycache__/
-
 /stage-core/target/
-
+/shell/target/
 /.test-tmp/
+/engine/
+/engine.tar.gz
+/build/
+/runtime/
+/dist/
+/budget

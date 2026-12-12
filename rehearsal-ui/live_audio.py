@@ -10,6 +10,7 @@ import sys
 import threading
 import time
 import uuid
+from pulse import Pulse
 
 
 def _graph():
@@ -53,6 +54,8 @@ def _route(tag, inputid, outputid):
             continue
         props = obj.get("info", {}).get("props", {})
         label = props.get("node.name")
+        if label == "magenta." + tag + "-meter.--record":
+            streams["meter"] = obj["id"]
         if label in ("magenta." + tag + ".--record", "magenta." + tag + ".--playback"):
             streams[label.rsplit(".", 1)[-1]] = obj["id"]
         ident = str(props.get("object.serial", ""))
@@ -65,9 +68,11 @@ def _route(tag, inputid, outputid):
                if "--record" in streams and link.get("input-node-id") == streams["--record"]}
     sinks = {link.get("input-node-id") for link in links
              if "--playback" in streams and link.get("output-node-id") == streams["--playback"]}
-    if (sources - {selected[inputid]}) or (sinks - {selected[outputid]}):
+    meters = {link.get("output-node-id") for link in links
+              if "meter" in streams and link.get("input-node-id") == streams["meter"]}
+    if (meters - {selected[inputid]}) or (sources - {selected[inputid]}) or (sinks - {selected[outputid]}):
         raise RuntimeError("PipeWire linked the stream to an unselected device. Playback was muted.")
-    return bool(sources and sinks)
+    return bool(sources and sinks and meters)
 
 
 class Live:
@@ -77,6 +82,7 @@ class Live:
         self.root = Path(root)
         self.lock = threading.RLock()
         self.worker = None
+        self.pulse = Pulse()
         self.halt = None
         self.procs = []
         self._state = "idle"
@@ -87,7 +93,7 @@ class Live:
     def status(self):
         with self.lock:
             return dict(state=self._state, muted=self._muted,
-                        level=self._level, message=self._message)
+                        level=self._level, message=self._message, **self.pulse.reading)
 
     def start(self, inputid, outputid, args):
         if sys.byteorder != "little":
@@ -101,10 +107,11 @@ class Live:
                 raise ValueError("Select a currently connected input and output.")
             self._state = "starting"
             self._muted = True
-            self._message = "Loading the Vulkan model. The return starts muted."
+            self._message = "Verifying the model, preparing weights and timing 50 blocks. Input stays closed until ready."
             self.halt = threading.Event()
             self.procs = []
             self.last_frame = None
+            self.pulse = Pulse()
             self.worker = threading.Thread(target=self._run,
                                            args=(inputid, outputid, list(args)), daemon=True)
             self.worker.start()
@@ -135,8 +142,17 @@ class Live:
             if self.halt:
                 self.halt.set()
             self._kill(self.procs)
+            worker = self.worker
+            self._state = "stopping"
+            self._message = "Releasing audio and model…"
+        if worker:
+            worker.join(timeout=7)
+            if worker.is_alive():
+                raise RuntimeError("Still releasing audio. Retry Stop.")
+        with self.lock:
+            self.pulse = Pulse()
             self._state = "idle"
-            self._message = "Live stream stopped."
+            self._message = "Audio released · model unloaded."
 
     def _spawn(self, command, **kwargs):
         with self.lock:
@@ -184,23 +200,29 @@ class Live:
     def _run(self, inputid, outputid, args):
         first = threading.Event()
         routed = threading.Event()
-        watcher = None
+        watcher = meter = None
         try:
             tag = uuid.uuid4().hex[:8]
-            capture = self._spawn(cat("--record", inputid, "s16", tag), stdout=subprocess.PIPE)
+            from gpu import check
+            model=check(self,args)
             try:
-                model = self._spawn([str(self.root / "mrt3"), "accompany", "-", "--stream-pcm",
-                                     "--stream-only", *args], stdin=capture.stdout, stdout=subprocess.PIPE)
+                capture=self._spawn(cat("--record", inputid, "s16", tag),stdout=model.stdin)
             finally:
-                capture.stdout.close()
+                model.stdin.close()
             playback = self._spawn(cat("--playback", outputid, "f32", tag), stdin=subprocess.PIPE,
                                    bufsize=0, pipesize=4096)
+            # A parallel, pinned reader never sits between capture and inference.
+            tap = self._spawn(cat("--record", inputid, "s16", tag+"-meter"), stdout=subprocess.PIPE)
+            meter = threading.Thread(target=self.pulse.listen, args=(tap.stdout,), daemon=True)
+            meter.start()
             watcher = threading.Thread(target=self._watch,
                                        args=(tag, inputid, outputid, first, routed),
                                        daemon=True)
             watcher.start()
             # A loop iteration holds at most 120 frames (2.5 ms). Blocking pipes
             # apply backpressure; no application queue, files, or dry playback.
+            anchor = None
+            total = 0
             gain = 0.0
             while not self.halt.is_set():
                 pcm = model.stdout.read(960)
@@ -217,7 +239,7 @@ class Live:
                     if routed.is_set() and not first.is_set():
                         first.set()
                         self._state = "running"
-                        self._message = "Live. Output is the generated accompaniment only."
+                        self._message = "Live · "+self.timing+" · generated return only."
                     target = 0.0 if self._muted else self._level
                     if first.is_set():
                         self.last_frame = time.monotonic()
@@ -227,11 +249,23 @@ class Live:
                 else:
                     gain = min(target, gain + .05)
                     out = array("f", (max(-1.0, min(1.0, x)) * gain for x in samples)).tobytes()
+                now=time.monotonic()
+                if first.is_set():
+                    if anchor is None: anchor=now
+                    total+=len(out)
+                    elapsed=now-anchor
+                    if elapsed>=4:
+                        if total/(48000*8)<elapsed-.10:
+                            raise RuntimeError("Processing fell behind real time. Audio and model released.")
+                        total=0
+                        anchor=now
                 playback.stdin.write(out)
                 playback.stdin.flush()
         except (OSError, RuntimeError) as error:
             self._error(str(error))
         finally:
+            if meter:
+                meter.join(timeout=1)
             if watcher:
                 watcher.join(timeout=5)
             with self.lock:
@@ -242,3 +276,4 @@ class Live:
                             f.close()
                     p.wait()
                 self.procs.clear()
+

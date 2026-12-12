@@ -1,0 +1,53 @@
+#!/bin/bash
+set -euo pipefail
+if [[ $(uname -m) != x86_64 ]];then echo "Requires x86-64 Linux.";exit 1;fi
+for command in python3 pw-cat pw-dump curl tar;do
+ command -v "$command" >/dev/null || { echo "Missing $command. Install PipeWire tools, Python, curl and tar.";exit 1; }
+done
+python3 - <<'PY'
+import gi
+gi.require_version('Gtk','3.0')
+gi.require_version('WebKit2','4.1')
+from gi.repository import Gtk,WebKit2
+PY
+base="${XDG_DATA_HOME:-$HOME/.local/share}"
+root="$base/magenta-live-preview"
+mkdir -p "$root/models" "$base/applications"
+dest=$(mktemp -d "$root/build.XXXXXXXX")
+payload=$(awk '/^__MAGENTA_PAYLOAD__$/{print NR+1;exit}' "$0")
+tail -n +"$payload" "$0" |tar xz -C "$dest"
+cd "$dest"
+sha256sum --check --quiet SHA256SUMS
+if ldd runtime/audiocpp_cli | grep -q 'not found';then echo 'Install the Vulkan loader and missing runtime libraries.'; exit 1;fi
+ln -s ../models models
+ln -s "$dest" "$root/next-$$"
+mv -Tf "$root/next-$$" "$root/current"
+cat >"$base/applications/magenta-live-preview.desktop" <<EOF
+[Desktop Entry]
+Name=Magenta Live Preview
+Type=Application
+Exec="$root/current/open-magenta"
+Icon=multimedia-production
+Categories=AudioVideo;Audio;Music;
+Terminal=false
+EOF
+cat >"$root/uninstall" <<'EOF'
+#!/bin/bash
+set -eu
+root="$(cd "$(dirname "$0")" && pwd -P)"
+[[ ${root##*/} = magenta-live-preview ]] || exit 1
+rm -f -- "$root/../applications/magenta-live-preview.desktop" "$root/current"
+for item in "$root"/build.*;do
+ [[ -f $item/SHA256SUMS && -f $item/open-magenta && ! -L $item ]] && rm -r -- "$item"
+done
+rm -f -- "$root/uninstall"
+echo "Uninstalled. Retained your models under $root/models."
+EOF
+chmod +x "$root/uninstall"
+echo "Installed Magenta Live Preview. Model files stay on this computer."
+echo "For Q8 or smaller settings run: \"$root/current/get-model\" q8"
+echo "For full F16 run: \"$root/current/get-model\" f16"
+echo "Launch from the app menu or \"$root/current/open-magenta\""
+echo "Uninstall with \"$root/uninstall\""
+exit 0
+__MAGENTA_PAYLOAD__

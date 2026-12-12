@@ -1,0 +1,23 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")"
+python3 - "${1:-q8}" <<'PY'
+from pathlib import Path
+import json,sys,subprocess,hashlib
+info=json.loads(Path("models.json").read_text())
+if sys.argv[1] not in ("q8","f16"):sys.exit("Choose q8 or f16")
+m=info[sys.argv[1]]
+p=Path("models")/m["name"]
+p.parent.mkdir(exist_ok=True)
+part=p.with_suffix(".gguf.part")
+url="https://huggingface.co/audio-cpp/Magenta-RealTime-3-GGUF/resolve/"+info["revision"]+"/"+p.name+"?download=true"
+if not p.exists() and (not part.exists() or part.stat().st_size!=m["size"]):
+ subprocess.run(["curl","-fL","--retry","4","-C","-","-o",str(part),url],check=True)
+src=p if p.exists() else part
+h=hashlib.sha256()
+with src.open('rb') as f:
+ while b:=f.read(8388608):h.update(b)
+if h.hexdigest()!=m["sha256"]:sys.exit("Incorrect checkpoint. Move the incorrect file aside and retry.")
+if src==part:part.rename(p)
+print("Verified",p)
+PY

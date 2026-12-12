@@ -1,0 +1,5 @@
+{
+ "revision":"fb49737d6362de908cd4528406252ca534791cd1",
+ "q8":{"name":"magenta-rt3-base-q8_0.gguf","size":3594652384,"sha256":"a2446c79d8dac9d6558a8decefbc7f442008caf31c05ee1a744de0980ae5a429"},
+ "f16":{"name":"magenta-rt3-base-f16.gguf","size":5721034144,"sha256":"1d0992e355bba5616544778e3eb311ee5aee06de7956ed64f3bc4da6031afedf"}
+}

@@ -1,0 +1,5 @@
+WebView2Loader.dll (x64), Microsoft WebView2 SDK 1.0.3800.47, supplied by webview2-com-sys 0.39.1.
+Copyright Microsoft Corporation. All rights reserved.
+https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3800.47/License
+https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution
+The Evergreen browser runtime is a separate prerequisite.

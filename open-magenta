@@ -1,23 +1,4 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/bin/bash
+set -eu
 cd -- "$(dirname -- "$0")"
-url=http://127.0.0.1:4188
-if [[ ${1:-} == --serve ]]; then
-    exec python3 rehearsal-ui/server.py
-fi
-state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/magenta-rehearsal"
-mkdir -p -m 700 "$state_dir"
-health() { [[ $(curl -fsS --max-time 1 "$url/health" 2>/dev/null) == magenta-rehearsal-v1 ]]; }
-if ! health; then
-    nohup python3 rehearsal-ui/server.py >>"$state_dir/server.log" 2>&1 </dev/null &
-    for ((i=0; i<50; ++i)); do
-        health && break
-        sleep 0.15
-    done
-fi
-if ! health; then
-    printf 'Could not open Magenta Live. See %s/server.log\n' "$state_dir" >&2
-    exit 1
-fi
-printf 'Magenta Live: %s/\n' "$url"
-xdg-open "$url/" >/dev/null 2>&1 || true
+exec python3 rehearsal-ui/desktop.py "$@"

@@ -1,0 +1,11 @@
+[package]
+name="magenta-live"
+version="0.3.0"
+edition="2021"
+[dependencies]
+tao="0.37.1"
+wry="0.57.0"
+serde_json="1"
+url="2"
+sha2="0.10"
+windows-sys={version="0.61.2",features=["Win32_Media_Audio","Win32_Media_Multimedia","Win32_UI_WindowsAndMessaging","Win32_System_JobObjects","Win32_System_Threading","Win32_Security"]}

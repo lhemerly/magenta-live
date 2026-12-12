@@ -10,7 +10,7 @@ sleep 2
 pw-dump | jq -r '.[]|select(.type=="PipeWire:Interface:Node")|.info.props | [.["node.name"],.["media.class"]]|@tsv'
 python3 -c 'import math,sys,struct
 b=b"".join(struct.pack("<hh",s,s) for i in range(24000) for s in [int(15000*math.sin(2*math.pi*220*i/48000)*math.exp(-i/3500))])
-for _ in range(100):sys.stdout.buffer.write(b)' | pw-cat --playback --target QAfeed --rate 48000 --channels 2 --format s16 --raw - &
+for _ in range(100):sys.stdout.buffer.write(b)' | pw-cat --playback --target QAfeed --rate 48000 --channels 2 --format s16 - &
 app="$XDG_DATA_HOME/magenta-live-preview/current"
 export PYTHONPATH="$PWD/packaging/virtual-test"
 touch "$app/models/magenta-rt3-base-q8_0.gguf"

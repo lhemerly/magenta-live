@@ -1,0 +1,38 @@
+name: Installed Linux virtual audio test
+on:
+  push:
+    branches: [original-validation]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  route:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          for i in {1..60}; do
+            if [[ $(gh api repos/$GITHUB_REPOSITORY/actions/jobs/150656717089 --jq .conclusion) == success ]]; then exit 0; fi
+            sleep 3
+          done
+          exit 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer-Linux
+          github-token: ${{ github.token }}
+          run-id: 48981976815
+      - name: Install and route a synthetic signal in a private PipeWire graph with a test DSP process
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 pipewire pipewire-bin wireplumber libvulkan1 xvfb xauth dbus-x11
+          export PATH=/usr/bin:$PATH
+          export XDG_DATA_HOME="$RUNNER_TEMP/installation" XDG_RUNTIME_DIR="$RUNNER_TEMP/private-session"
+          mkdir -m700 "$XDG_RUNTIME_DIR"
+          sha256sum Magenta-Live-Linux-x86_64.run
+          bash Magenta-Live-Linux-x86_64.run
+          dbus-run-session -- bash packaging/qa-route.sh

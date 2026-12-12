@@ -20,6 +20,19 @@ cd "${XDG_DATA_HOME:-$HOME/.local/share}/magenta-live-preview/current"
 
 Use the app menu for later launches. Run `./get-model f16` from that same folder for the larger model. Close the app before updating or running `../uninstall`. Both platforms keep downloaded files in the installation's models folder after uninstall. Remove those separately if no longer needed.
 
+## Original precision (optional)
+
+Choose **Original precision · Base FP32** for Google's original generator and codec values. Leave Q8 selected to avoid this additional download. This is an experimental option for larger GPUs. An 8 GB card cannot pass its memory gate.
+
+- Windows x64 requires 64-bit Python 3.10 or newer for this import only. Open **Get model** and choose **O**.
+- On Linux, use `./get-model original` from the installed folder. The importer needs Python 3.10+ and uses only the standard library.
+- Review the sizes and confirm. Allow 24 GB free on the destination drive for the 9.47 GB [Google Base checkpoint](https://huggingface.co/google/magenta-realtime-3/blob/d432ee581d834114ee99e1b11cca1b1d91f5b61b/checkpoints/mrt3_base.safetensors), the shared 3.59 GB package and a 10.39 GB output. Place already downloaded inputs with the exact names from models.json under models to import offline. An existing Q8 installation saves 3.59 GB of network transfer.
+- Refresh the app after verification. The original source stays in models and can be archived separately once conversion succeeds. An interrupted transfer can resume. Move a corrupt input or leftover conversion file ending in .part aside before retrying.
+
+[The pinned converter](https://github.com/0xShug0/audio.cpp/blob/98d4ba3c1e08cbd43deba919a99d740dacb4945d/tools/gguf/magenta_realtime_3_convert.py) supports `--type orig`. The bundled importer implements its tensor layout using 32-bit words. It takes all 510 generator and codec tensors directly from Google. The shared Q8 file supplies only layout metadata, embedded resources and 554 already-FP32 MusicCoCa tensors. The engine uses the first 12 codec codebooks. The importer retains the other 52 in GGUF metadata so the complete source tensor values can be recovered. It reverses every layout transformation and compares every byte against the source. Both input hashes and the deterministic output hash are checked before activation.
+
+All 1,064 runtime tensors use FP32 storage. This describes weight storage. The [upstream attention code](https://github.com/0xShug0/audio.cpp/blob/98d4ba3c1e08cbd43deba919a99d740dacb4945d/src/models/magenta_realtime_3/runtime.cpp#L291-L296) still casts keys, values and the streaming mask to F16 during inference. The app requires a confirmed local heap of at least 10,387,375,584 bytes, checks the driver budget when available and tests the model before capture. A larger GPU with additional headroom is necessary. No GPU size guarantees live speed. Plan for 24 GB or more system RAM as a precaution. In the [Linux CPU conversion and loader check](https://github.com/lhemerly/magenta-live/actions/runs/48981485129), the import used approximately 546 MiB peak resident memory and the runtime used 8.87 GiB. A four-block CPU generation test took 43.75 seconds including load. The live app uses Vulkan and rejects slow sessions. FP32 live GPU performance has not been verified.
+
 ## First session
 
 1. Start with headphones and a low return level. Route only your dry input to the model. Monitor your own signal at the interface and keep the accompaniment out of the input mix.

@@ -1,7 +1,7 @@
 [Setup]
 AppName=Magenta Live Preview
 AppId=MagentaLiveDesktopPreview
-AppVersion=0.3.0
+AppVersion=0.3.1
 DefaultDirName={localappdata}\Programs\Magenta Live Preview
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible

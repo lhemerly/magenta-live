@@ -1,11 +1,15 @@
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")"
+if [[ ${1:-} == original ]]; then
+ shift
+ exec python3 -I original.py "$@"
+fi
 python3 - "${1:-q8}" <<'PY'
 from pathlib import Path
 import json,sys,subprocess,hashlib
 info=json.loads(Path("models.json").read_text())
-if sys.argv[1] not in ("q8","f16"):sys.exit("Choose q8 or f16")
+if sys.argv[1] not in ("q8","f16"):sys.exit("Choose q8, f16 or original")
 m=info[sys.argv[1]]
 print(f"Selected {m['name']} ({m['size']/1e9:.2f} GB)",flush=True)
 p=Path("models")/m["name"]

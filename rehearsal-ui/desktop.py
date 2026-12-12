@@ -40,7 +40,7 @@ def message(_,msg):
  try:
   if action=='/api/devices':
    from gpu import cards
-   data=dict(**live.devices(),cards=cards(ROOT),platform='linux',models={k:(ROOT/'models'/m['name']).is_file() for k,m in json.loads((ROOT/'models.json').read_text()).items() if k in ('q8','f16')})
+   data=dict(**live.devices(),cards=cards(ROOT),platform='linux',models={k:(ROOT/'models'/m['name']).is_file() for k,m in json.loads((ROOT/'models.json').read_text()).items() if k in ('q8','f16','original')})
   elif action=='/api/live/status':pass
   elif action=='/api/live/start':live.start(*params(query))
   elif action=='/api/live/stop':live.stop()

@@ -17,15 +17,20 @@ with tempfile.TemporaryDirectory() as td:
     cli.chmod(0o755)
     (base/'models').mkdir()
     data = json.loads((root/'models.json').read_text())
+    for total,free in [(8<<30,8<<30),(16<<30,9<<30),(0,-1)]:
+        try: gpu.admit(dict(total=total,free=free),'original',data['original'])
+        except RuntimeError: pass
+        else: raise AssertionError('Insufficient or unknown capacity accepted')
+    gpu.admit(dict(total=16<<30,free=13<<30),'original',data['original'])
     live = SimpleNamespace(root=base,halt=threading.Event())
-    for key in ('f16','q8'):
+    for key in ('f16','q8','original'):
         content = key.encode()
         spec = data[key]
         spec.update(size=len(content),sha256=hashlib.sha256(content).hexdigest())
         (base/'models'/spec['name']).write_bytes(content)
     (base/'models.json').write_text(json.dumps(data))
-    for v in ('q8','q4_k','q5_0','q6_k','f16','q8'):
-        selected = 'f16' if v=='f16' else 'q8'
+    for v in ('q8','q4_k','q5_0','q6_k','f16','original','q8'):
+        selected = v if v in ('f16','original') else 'q8'
         args=['--variant',v,'--device','1']
         p=subprocess.run([base/'mrt3','accompany','-','--stream-pcm','--stream-only',*args],
             input=b'',capture_output=True,check=True)
@@ -51,4 +56,9 @@ with tempfile.TemporaryDirectory() as td:
             reject('8 GB')
         with patch.object(gpu,'cards',return_value=[dict(id='1',total=8<<30,free=0)]):
             reject('Less GPU budget')
+        if v=='original':
+            with patch.object(gpu,'cards',return_value=[dict(id='1',total=0,free=-1)]):
+                reject('larger GPU')
+            with patch.object(gpu,'cards',return_value=[dict(id='1',total=16<<30,free=0)]):
+                reject('Less GPU budget')
         print(v,'routing, integrity, missing adapter and memory checks passed')

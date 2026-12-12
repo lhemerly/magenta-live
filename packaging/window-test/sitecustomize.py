@@ -16,12 +16,12 @@ def test():
         app.view.evaluate_javascript("""
         (() => {
           if (typeof state==='undefined' || state?.state!=='idle' || !state.muted ||
-              refreshBusy || !start.disabled || variant.options.length!==5) return false;
-          for (let value of ['f16','q4_k','q5_0','q6_k','q8']) {
+              refreshBusy || !start.disabled || variant.options.length!==6) return false;
+          for (let value of ['original','f16','q4_k','q5_0','q6_k','q8']) {
             variant.value=value;
             variant.dispatchEvent(new Event('change',{bubbles:true}));
             if (variant.value!==value ||
-              !q('#modelInfo').textContent.includes(value==='f16'?'5.72':'3.59')) return false;
+              !q('#modelInfo').textContent.includes(value==='original'?'FP32':value==='f16'?'5.72':'3.59')) return false;
           }
           return true;
         })()

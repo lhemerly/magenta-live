@@ -1,7 +1,7 @@
 name: Desktop installers
 on:
   push:
-    branches: [desktop-preview]
+    branches: [desktop-original]
     paths-ignore: ['README.md', '.github/workflows/engine.yml', 'packaging/engine.py', 'packaging/winfix.py', 'packaging/budget.c']
   workflow_dispatch:
     inputs:
@@ -68,25 +68,33 @@ jobs:
             Magenta-Live-Linux-x86_64.run
           if-no-files-found: error
           retention-days: 3
-  floating-weights:
-    needs: package
-    if: always() && !cancelled()
+  original-weights:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Wait for Linux smoke test
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for n in {1..100}; do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[]|select(.name=="package (ubuntu-24.04)")|.conclusion // "waiting"')
+            case "$state" in success) exit 0;; failure|cancelled) exit 1;; *) sleep 8;; esac
+          done
+          exit 1
       - uses: actions/download-artifact@v4
         with:
-          name: engine-Linux
-          run-id: ${{ env.ENGINES }}
-          github-token: ${{ github.token }}
-          path: runtime
-      - name: Check full GGUF integrity and loader using synthetic input only
+          name: installer-Linux
+      - name: Test original precision via installed launcher
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y libvulkan1
-          chmod +x runtime/audiocpp_cli
-          ./get-model f16
-          python3 packaging/float-test.py
+          sudo apt-get install -y python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 pipewire-bin libvulkan1
+          export PATH=/usr/bin:$PATH XDG_DATA_HOME="$RUNNER_TEMP/original-test"
+          bash Magenta-Live-Linux-x86_64.run
+          cd "$XDG_DATA_HOME/magenta-live-preview/current"
+          /usr/bin/time -v ./get-model original --yes
+          /usr/bin/time -v python3 "$GITHUB_WORKSPACE/packaging/original-test.py"
+          ./get-model original --yes
+          ../uninstall

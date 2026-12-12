@@ -47,6 +47,7 @@ chmod +x "$root/uninstall"
 echo "Installed Magenta Live Preview. Model files stay on this computer."
 echo "For Q8 or smaller settings (3.59 GB) run: \"$root/current/get-model\" q8"
 echo "For higher-precision Base F16 (5.72 GB) run: \"$root/current/get-model\" f16"
+echo "For original FP32 (24 GB free disk) run: \"$root/current/get-model\" original"
 echo "Launch from the app menu or \"$root/current/open-magenta\""
 echo "Uninstall with \"$root/uninstall\""
 exit 0

@@ -13,9 +13,14 @@ def cards(root):
         total,free=matches[0] if len(matches)==1 else (0,-1)
         result.append(dict(id=n,label=label,total=total,free=free))
     return result
+def admit(card,base,spec):
+    if card['total'] and card['total']<8300000000:raise RuntimeError('8 GB of dedicated VRAM is required.')
+    if base=='original' and card['total']<spec['size']:raise RuntimeError('Original FP32 requires a confirmed larger GPU. Try Q8 or F16.')
+    if 0<=card['free']<spec['size']:raise RuntimeError('Less GPU budget than the checkpoint size. Free GPU memory or choose another adapter.')
+
 def check(live,args):
     variant=args[args.index('--variant')+1]
-    base='f16' if variant=='f16' else 'q8'
+    base=variant if variant in ('f16','original') else 'q8'
     spec=json.loads((live.root/'models.json').read_text())[base]
     p=live.root/'models'/spec['name']
     if not p.exists():raise RuntimeError('Download the model with ./get-model '+base)
@@ -30,8 +35,7 @@ def check(live,args):
     selected=args[args.index('--device')+1]
     card=next((d for d in cards(live.root) if d['id']==selected),None)
     if not card:raise RuntimeError('Selected Vulkan device unavailable. Refresh devices.')
-    if card['total'] and card['total']<8300000000:raise RuntimeError('8 GB of dedicated VRAM is required.')
-    if 0<=card['free']<spec['size']:raise RuntimeError('Less GPU budget than the checkpoint size. Free GPU memory or choose another adapter.')
+    admit(card,base,spec)
     model=live._spawn([str(live.root/'mrt3'),'accompany','-','--stream-pcm','--stream-only',*args],stdin=subprocess.PIPE,stdout=subprocess.PIPE)
     def timeout():live._error('Vulkan check timed out. Check the driver and available GPU memory.')
     timer=threading.Timer(240,timeout);timer.start()

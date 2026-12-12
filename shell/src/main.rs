@@ -176,6 +176,7 @@ impl Session {
         let variant = get("variant")?;
         let base = match variant {
             "f16" => "f16",
+            "original" => "original",
             "q4_k" | "q5_0" | "q6_k" | "q8" => "q8",
             _ => return Err("Unknown precision".into()),
         };
@@ -205,6 +206,9 @@ impl Session {
             .ok_or("Vulkan adapter unavailable.")?;
         if (1..8300000000i64).contains(&card["total"].as_i64().unwrap_or(0)) {
             return Err("8 GB dedicated VRAM minimum.".into());
+        }
+        if base=="original" && card["total"].as_i64().unwrap_or(0)<spec[base]["size"].as_i64().unwrap() {
+            return Err("Original FP32 requires a confirmed larger GPU. Try Q8 or F16.".into());
         }
         if (0..spec[base]["size"].as_i64().unwrap()).contains(&card["free"].as_i64().unwrap_or(-1))
         {
@@ -418,7 +422,7 @@ impl Controller {
             "/api/devices" => {
                 let (i, o) = audio::devices();
                 return Ok(
-                    json!({"inputs":i,"outputs":o,"cards":cards(),"platform":"windows","models":{"q8":std::path::Path::new(&file_for("q8")).is_file(),"f16":std::path::Path::new(&file_for("f16")).is_file()}}),
+                    json!({"inputs":i,"outputs":o,"cards":cards(),"platform":"windows","models":{"original":std::path::Path::new(&file_for("original")).is_file(),"q8":std::path::Path::new(&file_for("q8")).is_file(),"f16":std::path::Path::new(&file_for("f16")).is_file()}}),
                 );
             }
             "/api/live/status" => {}
@@ -585,7 +589,7 @@ fn main() {
         if smoke && launched.elapsed()>Duration::from_secs(35){std::process::exit(3)}
         if smoke && tested.elapsed()>Duration::from_millis(500){
          tested=Instant::now();
-         let _=web.evaluate_script("if(typeof state!=='undefined' && state?.state==='idle' && state.muted && document.querySelector('#variant')?.options.length===5 && !refreshBusy && document.querySelector('#modelInfo').textContent.length>10 && document.querySelector('#render').disabled){let v=document.querySelector('#variant');v.value='f16';v.dispatchEvent(new Event('change'));if(document.querySelector('#modelInfo').textContent.includes('5.72'))window.ipc.postMessage('desktop-ready')}");
+         let _=web.evaluate_script("if(typeof state!=='undefined' && state?.state==='idle' && state.muted && document.querySelector('#variant')?.options.length===6 && !refreshBusy && document.querySelector('#modelInfo').textContent.length>10 && document.querySelector('#render').disabled){let v=document.querySelector('#variant');v.value='original';v.dispatchEvent(new Event('change'));if(document.querySelector('#modelInfo').textContent.includes('FP32'))window.ipc.postMessage('desktop-ready')}");
         }
         match ev {
             Event::UserEvent(body) => {

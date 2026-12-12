@@ -24,7 +24,7 @@ ROLES = (
 
 
 def options(parser):
-    parser.add_argument("--variant", choices=["q8","f16","q4_k","q5_0","q6_k"],default="q8")
+    parser.add_argument("--variant", choices=["q8","f16","original","q4_k","q5_0","q6_k"],default="q8")
     style = parser.add_mutually_exclusive_group()
     style.add_argument("--prompt", help="Text describing the musical style")
     style.add_argument("--style-audio", type=Path, help="WAV used as a style reference")
@@ -60,11 +60,11 @@ def main():
     if args.action == "devices":
         return subprocess.call([ENGINE, "--list-devices", "--backend", "vulkan"])
     import json
-    spec=json.loads((ROOT/'models.json').read_text())['f16' if args.variant=='f16' else 'q8']
+    spec=json.loads((ROOT/'models.json').read_text())[args.variant if args.variant in ('f16','original') else 'q8']
     MODEL=ROOT/'models'/spec['name']
     MODEL_SIZE=spec['size']
     if not MODEL.is_file() or MODEL.stat().st_size != MODEL_SIZE:
-        parser.error("Model missing or incomplete. Run ./get-model q8 or ./get-model f16.")
+        parser.error("Model missing or incomplete. Run ./get-model with q8, f16 or original.")
     if not 0 <= args.seed <= 0xFFFFFFFF:
         parser.error("--seed must be between 0 and 4294967295")
     if not math.isfinite(args.temperature) or args.temperature < 0:

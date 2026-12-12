@@ -39,7 +39,7 @@ def params(query):
         role, prompt = arrangement.stdout.strip().split("\n", 1)
     except (OSError, subprocess.SubprocessError) as error:
         raise RuntimeError("Could not start the Magenta arrangement core.") from error
-    if opts["variant"] not in ("q8","f16","q4_k","q5_0","q6_k"):
+    if opts["variant"] not in ("q8","f16","original","q4_k","q5_0","q6_k"):
         raise ValueError("Select an available model.")
     args = ["--variant",opts["variant"],"--role", role, "--prompt=" + prompt]
     for key, label, parse, low, high in (

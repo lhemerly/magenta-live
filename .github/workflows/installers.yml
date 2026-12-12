@@ -48,12 +48,16 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 pipewire-bin libvulkan1
+          sudo apt-get install -y python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 pipewire-bin libvulkan1 xvfb xauth dbus-x11
           export PATH=/usr/bin:$PATH
+          python3 packaging/test-selection.py
           bash packaging/linux.sh
           export XDG_DATA_HOME="$RUNNER_TEMP/test-install"
           ./Magenta-Live-Linux-x86_64.run
           test -x "$XDG_DATA_HOME/magenta-live-preview/current/open-magenta"
+          export PYTHONPATH="$PWD/packaging/window-test"
+          dbus-run-session -- xvfb-run -a "$XDG_DATA_HOME/magenta-live-preview/current/open-magenta"
+          test -f "$XDG_DATA_HOME/magenta-live-preview/current/window-test.ok"
           "$XDG_DATA_HOME/magenta-live-preview/uninstall"
           test ! -e "$XDG_DATA_HOME/magenta-live-preview/current"
       - uses: actions/upload-artifact@v4

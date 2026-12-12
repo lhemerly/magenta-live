@@ -1,11 +1,9 @@
 # Live audio setup
 
-1. Plug in your audio interface and choose its input and your accompaniment output.
-2. Select parts and enter a style prompt. Expand **Model parameters** for GPU and sampling settings.
-3. Start the stream. The stereo return starts muted at 15% gain. Unmute and bring it up deliberately; stop before changing devices or model settings.
+See the [desktop setup guide](../README.md) for prerequisites, model downloads, usage terms and performance measurements.
 
-Keep the dry signal on your interface or mixer. If using a mixer, send Magenta a dedicated mix that excludes its own return. Use headphones if a microphone could pick up the speakers. The live path sends the generated accompaniment to the output you select and keeps the audio on your computer.
+Choose the input on the instrument's interface and the output feeding headphones or your monitor bus. Send the dry signal to the input and leave the generated stereo return out of the input mix. Avoid loopback and speaker bleed. Named instruments are prompt guidance for one mix. Start with the accompaniment muted and check the input meter. The tempo estimate needs repeated clear beats and can resolve to half or double time.
 
-Launch with `./open-magenta` from the project root, or run `./open-magenta --serve` for foreground logs. The page binds to `127.0.0.1:4188`.
+Escape mutes accompaniment. Stop releases the model and endpoints. Cancel the close dialog to keep playing or confirm to unload. Keep the device connected throughout the session and test with your interface before a performance.
 
-To exercise the full live path with synthetic audio on virtual PipeWire endpoints, run `python3 rehearsal-ui/smoke_live.py` after installing the engine, weights and Rust helper. Device routing, timing and feedback depend on your hardware and mixer configuration; verify them during soundcheck.
+On Linux, the installed open-magenta launcher uses GTK and WebKitGTK. Windows uses WebView2. The desktop interface communicates with the local controller inside the window. There is no HTTP server to start or stop.

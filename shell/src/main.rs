@@ -547,11 +547,23 @@ fn main() {
         .build(&events)
         .unwrap();
     let web = match wry::WebViewBuilder::new()
-        .with_html(include_str!("../../rehearsal-ui/panel.html"))
-        .with_navigation_handler(|u| u == "about:blank")
+        .with_custom_protocol("magenta".into(), |_, req| {
+            let page = include_bytes!("../../rehearsal-ui/panel.html");
+            let ok = req.uri().path() == "/";
+            wry::http::Response::builder()
+                .status(if ok { 200 } else { 404 })
+                .header("Content-Type", "text/html; charset=utf-8")
+                .header("Cache-Control", "no-store")
+                .body(std::borrow::Cow::Borrowed(if ok { &page[..] } else { &[][..] }))
+                .unwrap()
+        })
+        .with_url("magenta://localhost/")
+        .with_navigation_handler(|u| matches!(u.as_str(),"http://magenta.localhost/"|"https://magenta.localhost/"))
         .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
         .with_ipc_handler(move |req| {
-            let _ = proxy.send_event(req.body().to_owned());
+            if req.uri().host()==Some("magenta.localhost") {
+                let _ = proxy.send_event(req.body().to_owned());
+            }
         })
         .build(&window)
     {
@@ -566,15 +578,20 @@ fn main() {
     };
     let mut heartbeat = Instant::now();
     let launched = heartbeat;
+    let mut tested = heartbeat;
     events.run(move |ev, _, ctrl| {
         *ctrl = ControlFlow::WaitUntil(Instant::now() + Duration::from_secs(1));
         let _ = &window;
         if smoke && launched.elapsed()>Duration::from_secs(35){std::process::exit(3)}
-        if smoke && launched.elapsed()>Duration::from_secs(2){
-         let _=web.evaluate_script("if(typeof state!=='undefined' && state?.state==='idle' && document.querySelector('#variant')?.options.length===5 && !refreshBusy && document.querySelector('#modelInfo').textContent.length>10 && document.querySelector('#render').disabled){let v=document.querySelector('#variant');v.value='f16';v.dispatchEvent(new Event('change'));if(document.querySelector('#modelInfo').textContent.includes('5.72'))window.ipc.postMessage('desktop-ready')}");
+        if smoke && tested.elapsed()>Duration::from_millis(500){
+         tested=Instant::now();
+         let _=web.evaluate_script("if(typeof state!=='undefined' && state?.state==='idle' && state.muted && document.querySelector('#variant')?.options.length===5 && !refreshBusy && document.querySelector('#modelInfo').textContent.length>10 && document.querySelector('#render').disabled){let v=document.querySelector('#variant');v.value='f16';v.dispatchEvent(new Event('change'));if(document.querySelector('#modelInfo').textContent.includes('5.72'))window.ipc.postMessage('desktop-ready')}");
         }
         match ev {
             Event::UserEvent(body) => {
+                if smoke && body.starts_with('[') {
+                  let _=std::fs::write("window-ipc.ok",b"WebView2 sent an API request");
+                }
                 if smoke && body=="desktop-ready" {
                   window.set_title("Magenta Live - smoke passed");
                   std::fs::write("window-test.ok",b"window, IPC, idle mute, precision selector").unwrap();

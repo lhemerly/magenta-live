@@ -39,7 +39,7 @@ header{flex-wrap:wrap}
 <option value="q6_k">Q6_K transformer · from Q8_0</option>
 <option value="q5_0">Q5_0 transformer · from Q8_0</option>
 <option value="q4_k">Q4_K transformer · from Q8_0</option>
-<option value="f16">Base F16 · full floating-point weights</option></select></label>
+<option value="f16">Base F16 · higher precision (F16 + F32)</option></select></label>
 <p class="hint" id="modelInfo"></p><label class="field">Vulkan GPU<select id="gpu" required name="device"></select></label><p id="budget" class="hint"></p></div><details><summary>Model parameters</summary><div class="parameters">
 <label>Seed<input type="number" name="seed" min="0" max="4294967295" step="1" value="0" required></label>
 <label>Temperature<input type="number" name="temperature" min="0" max="2" step="any" value="1" required></label>
@@ -103,7 +103,7 @@ function paint() {
   draw(active() ? Math.max(0, (state.db+60)/60) : 0);
   q('.parts').disabled = q('#style').disabled = active();
   const running = state?.state === 'running', muted = state?.muted !== false;
-  start.disabled = !installed[variant.value==='f16'?'f16':'q8'] || !gpu.value || gpu.selectedOptions[0]?.disabled || busy || !!key || !state || active() || !input.value || !output.value;
+  start.disabled = !installed[variant.value==='f16'?'f16':'q8'] || !gpu.value || (variant.value==="f16" && gpu.selectedOptions[0]?.card?.free>=0 && gpu.selectedOptions[0].card.free<5721034144) || gpu.selectedOptions[0]?.disabled || busy || !!key || !state || active() || !input.value || !output.value;
   variant.disabled = gpu.disabled = input.disabled = output.disabled = busy || active();
   q('#refresh').disabled = busy || refreshBusy || active();
   stop.disabled = busy || !key; mute.disabled = level.disabled = busy || foreign || !running;

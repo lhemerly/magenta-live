@@ -7,6 +7,7 @@ import json,sys,subprocess,hashlib
 info=json.loads(Path("models.json").read_text())
 if sys.argv[1] not in ("q8","f16"):sys.exit("Choose q8 or f16")
 m=info[sys.argv[1]]
+print(f"Selected {m['name']} ({m['size']/1e9:.2f} GB)",flush=True)
 p=Path("models")/m["name"]
 p.parent.mkdir(exist_ok=True)
 part=p.with_suffix(".gguf.part")

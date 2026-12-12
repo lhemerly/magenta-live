@@ -45,8 +45,8 @@ echo "Uninstalled. Retained your models under $root/models."
 EOF
 chmod +x "$root/uninstall"
 echo "Installed Magenta Live Preview. Model files stay on this computer."
-echo "For Q8 or smaller settings run: \"$root/current/get-model\" q8"
-echo "For full F16 run: \"$root/current/get-model\" f16"
+echo "For Q8 or smaller settings (3.59 GB) run: \"$root/current/get-model\" q8"
+echo "For higher-precision Base F16 (5.72 GB) run: \"$root/current/get-model\" f16"
 echo "Launch from the app menu or \"$root/current/open-magenta\""
 echo "Uninstall with \"$root/uninstall\""
 exit 0
